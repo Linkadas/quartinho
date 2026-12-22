@@ -378,6 +378,15 @@ P.x=W/2;if(!S.lights)act("bed",4000,"");else{const p=hourPose();act(p[1],6000,p[
 requestAnimationFrame(step);
 }
 </script>
-<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<script>
+// Keeps the app up to date: when it opens or comes back to the screen, it asks the site which
+// version is the newest and reloads if this one is older. The progress stays saved on the device.
+const APP_VERSION="7";
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(()=>{});
+function checkVersion(){if(!navigator.onLine)return;fetch("versao.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(v=>{v=v.trim();
+  if(v&&v!==APP_VERSION&&sessionStorage.getItem("reloadedFor")!==v){sessionStorage.setItem("reloadedFor",v);
+    navigator.serviceWorker?.getRegistration().then(g=>g&&g.update()).catch(()=>{}).finally(()=>setTimeout(()=>location.reload(),600));}}).catch(()=>{});}
+checkVersion();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVersion();});
+</script>
 </body>
 </html>
