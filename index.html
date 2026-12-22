@@ -187,7 +187,18 @@ const O=(x,y,rx,ry,c)=>{cx.fillStyle=c;cx.beginPath();cx.ellipse(x,y,rx,ry,0,0,7
 const PG=(p,c)=>{cx.fillStyle=c;cx.beginPath();cx.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)cx.lineTo(p[i],p[i+1]);cx.closePath();cx.fill();};
 const hash=n=>{n=Math.sin(n*127.1)*43758.5453;return n-Math.floor(n);};
 // Weather: the same for everyone in a 2-hour block, from the date (the page cannot read a weather service).
-function weather(){const b=Math.floor(Date.now()/7200000),r=hash(b);return r<0.45?"sol":r<0.7?"nublado":r<0.92?"chuva":"neve";}
+// Real weather: with the person's OK, the rough place (2 decimals, about 1 km) goes to Open-Meteo
+// (free, no account) every 30 minutes. The place itself is not saved; only the answer is.
+function realKind(c){return c<=1?"sol":c<=3||c===45||c===48?"nublado":(c>=71&&c<=77)||c===85||c===86?"neve":"chuva";}
+const realWx=()=>S.wx&&Date.now()-S.wx.at<3600000?S.wx:null;
+let wxBusy=false;
+function fetchWeather(){if(wxBusy||S.wxAsk==="no"||!navigator.geolocation||!navigator.onLine)return;wxBusy=true;
+  navigator.geolocation.getCurrentPosition(pos=>{const la=pos.coords.latitude.toFixed(2),lo=pos.coords.longitude.toFixed(2);
+    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,weather_code`).then(r=>r.ok?r.json():null)
+      .then(j=>{if(j&&j.current&&j.current.weather_code!=null){S.wx={k:realKind(j.current.weather_code),c:j.current.temperature_2m,at:Date.now()};S.wxAsk="yes";renderUI();save();}})
+      .catch(()=>{}).finally(()=>{wxBusy=false;});},
+    e=>{wxBusy=false;if(e.code===1){S.wxAsk="no";save();}},{enableHighAccuracy:false,maximumAge:1800000,timeout:15000});}
+function weather(){const rw=realWx();if(rw)return rw.k;const b=Math.floor(Date.now()/7200000),r=hash(b);return r<0.45?"sol":r<0.7?"nublado":r<0.92?"chuva":"neve";}
 const WX={sol:["ti-sun","Sol"],nublado:["ti-cloud","Nublado"],chuva:["ti-cloud-rain","Chuva"],neve:["ti-snowflake","Neve"]};
 function skyColor(h,w){const n=h<5||h>=19,base=n?"#1E2150":h<7?"#F6B8A8":h<17?"#87C6F0":"#F2A07B";
   if(w==="chuva")return n?"#151834":"#7E8CA6";if(w==="nublado")return n?"#1B1E44":"#A9C3D9";return base;}
@@ -391,8 +402,10 @@ function step(t){const dt=Math.min(50,t-last);last=t;
 
 function lowCount(){return STATS.filter(s=>S[s[0]]<25).length;}
 function renderUI(){$("stats").innerHTML=STATS.map(([k,l,ic])=>{const v=Math.round(S[k]),c=COL[TI[ic]];return`<div class="st${v<25?" low":""}" style="--c:${c}"><i class="ti ${ic}" aria-hidden="true"></i><div class="row"><span>${l}</span><b>${v}%</b></div><div class="track"><div class="fill" style="width:${v}%"></div></div></div>`}).join("");
-  const lv=level(),lo=LV[lv-1],hi=LV[lv]??LV[lv-1]+200,pc=Math.min(100,Math.round((S.xp-lo)/(hi-lo)*100));$("lvl").innerHTML=`<i class="ti ti-star" aria-hidden="true"></i><span class="lv"><span class="l1"><span class="lt">Nível </span>${lv}</span><span class="ag">${STAGES[stage()][0]} · ${ageText()}</span><span class="xp"><i style="width:${pc}%"></i></span></span>`;$("lvl").setAttribute("aria-label",`Nível ${lv}, ${STAGES[stage()][0]}, ${ageText()}`);const w=WX[weather()];$("wx").innerHTML=`<i class="ti ${w[0]}" aria-hidden="true"></i>${w[1]}`;$("lightTxt").textContent=S.lights?"Apagar a luz":"Acender a luz";}
+  const lv=level(),lo=LV[lv-1],hi=LV[lv]??LV[lv-1]+200,pc=Math.min(100,Math.round((S.xp-lo)/(hi-lo)*100));$("lvl").innerHTML=`<i class="ti ti-star" aria-hidden="true"></i><span class="lv"><span class="l1"><span class="lt">Nível </span>${lv}</span><span class="ag">${STAGES[stage()][0]} · ${ageText()}</span><span class="xp"><i style="width:${pc}%"></i></span></span>`;$("lvl").setAttribute("aria-label",`Nível ${lv}, ${STAGES[stage()][0]}, ${ageText()}`);const w=WX[weather()],rw=realWx();$("wx").innerHTML=`<i class="ti ${w[0]}" aria-hidden="true"></i>${w[1]}${rw&&rw.c!=null?" · "+Math.round(rw.c)+"°":""}`;$("lightTxt").textContent=S.lights?"Apagar a luz":"Acender a luz";}
 renderUI();
+setTimeout(fetchWeather,1500);setInterval(fetchWeather,1800000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(!S.wx||Date.now()-S.wx.at>1800000))fetchWeather();});
 
 function onHim(x,y){const s=44*SC*grownK();return Math.abs(x-P.x)<s*0.4&&y>GROUND-s*0.95&&y<GROUND+SC*4&&P.mode!=="fly";}
 cv.addEventListener("pointerdown",e=>{const x=e.clientX,y=e.clientY;
@@ -434,7 +447,7 @@ requestAnimationFrame(step);
 <script>
 // Keeps the app up to date: when it opens or comes back to the screen, it asks the site which
 // version is the newest and reloads if this one is older. The progress stays saved on the device.
-const APP_VERSION="9";
+const APP_VERSION="10";
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(()=>{});
 function checkVersion(){if(!navigator.onLine)return;fetch("versao.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(v=>{v=v.trim();
   if(v&&v!==APP_VERSION&&sessionStorage.getItem("reloadedFor")!==v){sessionStorage.setItem("reloadedFor",v);
