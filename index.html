@@ -100,7 +100,7 @@ const AN={dizzy:[0,8],hurt:[8,8],angry:[16,8],fly:[24,8],squash:[32,8],love:[40,
 const PLAN=[[0,"bed","Dormindo"],[7,"cafe","Tomando café"],[9,"code","Programando"],[12,"cook","Cozinhando"],[14,"read","Lendo"],[16,"game","Jogando"],[18,"guitar","Tocando violão"],[20,"watch","Vendo filme"],[22,"sleep","Com sono"]];
 const SURP=[["dance","Dançando!"],["cheer","Comemorando!"],["yoga","Fazendo yoga"],["gym","Malhando!"],["paint","Pintando"],["plant","Regando a planta"],["inspire","Tive uma ideia!"],["phone","No celular"],["tv","Vendo TV"]];
 const STATS=[["food","Fome","ti-tools-kitchen-2","Tô com fome..."],["energy","Sono","ti-zzz","Tô com sono..."],["fun","Diversão","ti-mood-happy","Tô entediado..."],["clean","Banho","ti-droplet","Tô sujinho..."]];
-const DECAY={food:6,energy:5,fun:8,clean:4};
+const DECAY={food:3,energy:5,fun:4,clean:2};   // per hour; sleep stays as it was
 const KEY="quartinho-fantasminha-v1";
 const $=id=>document.getElementById(id);
 const PX={apple:"....x...|...x....|.xxxxxx.|xxxxxxxx|xxxxxxxx|xxxxxxxx|.xxxxxx.|..x..x..",moon:"..xxx...|.xx.....|xx......|xx......|xx......|xx....xx|.xxxxxx.|..xxxx..",star:"...xx...|...xx...|xxxxxxxx|.xxxxxx.|..xxxx..|.xxxxxx.|.xx..xx.|x......x",drop:"...x....|...xx...|..xxxx..|.xxxxxx.|.xxxxxx.|xxxxxxxx|.xxxxxx.|..xxxx..",
@@ -146,7 +146,7 @@ function act(anim,ms,label,room){P.mode="act";P.anim=anim;P.until=performance.no
 function walkTo(x){P.mode="walk";P.anim="walk";P.tx=clamp(x,SC*22,W-SC*22);}
 function toast(t){const e=$("toast");e.textContent=t;e.style.opacity=1;clearTimeout(toast.k);toast.k=setTimeout(()=>e.style.opacity=0,1800);}
 function hourPose(){const h=new Date().getHours();let p=PLAN[0];for(const q of PLAN)if(q[0]<=h)p=q;return p;}
-function gain(x){const before=level(),was=stage();S.xp+=x;S.grow+=x;const now=level(),is=stage();
+function gain(x){x/=2;const before=level(),was=stage();S.xp+=x;S.grow+=x;const now=level(),is=stage();
   if(is>was){party();act("cheer",3500,"");talk("Cresci!",3000);toast("Cresceu! Agora é "+STAGES[is][0].toLowerCase()+(STAGES[is][2]?", ganhou "+STAGES[is][2]:""));}
   else if(now>before){const sc=SCENES.find(s=>s[2]===now);toast("Subiu para o nível "+now+"!"+(sc?" Cenário novo: "+sc[1]:""));}renderUI();save();}
 // GROWTH. Points come from care; each stage is a bit bigger and has its own accessory.
@@ -350,9 +350,9 @@ cv.addEventListener("pointerup",e=>{if(!drag)return;const d=drag;drag=null;
   const a=d.hist[0],b=d.hist[d.hist.length-1],dt=Math.max(16,b[2]-a[2]);P.vx=clamp((b[0]-a[0])/dt,-3,3);P.vy=clamp((b[1]-a[1])/dt,-3,3);P.mode="fly";P.anim="fly";P.hit=false;});
 
 function busy(){if(!S.lights){toast("Acenda a luz primeiro");return true;}if(P.mode==="drag"||P.mode==="fly")return true;return false;}
-$("aFood").onclick=()=>{if(busy())return;if(S.food>90){talk("Tô cheio!");return;}P.x=clamp(P.x,SC*30,W-SC*30);act("cafe",4500,"");talk("Nhami!");S.food=clamp(S.food+35,0,100);gain(5);};
-$("aPlay").onclick=()=>{if(busy())return;if(S.energy<10){talk("Tô cansado demais...");return;}act(Math.random()<0.5?"ball":"game",5500,"");talk("Ebaa!");S.fun=clamp(S.fun+30,0,100);S.food=clamp(S.food-5,0,100);S.energy=clamp(S.energy-5,0,100);gain(5);};
-$("aBath").onclick=()=>{if(busy())return;act("happy",4500,"","banheiro");P.bubbles=performance.now()+4500;talk("Que cheirinho!");S.clean=100;gain(5);};
+$("aFood").onclick=()=>{if(busy())return;if(S.food>90){talk("Tô cheio!");return;}P.x=clamp(P.x,SC*30,W-SC*30);act("cafe",4500,"");talk("Nhami!");S.food=clamp(S.food+18,0,100);gain(5);};
+$("aPlay").onclick=()=>{if(busy())return;if(S.energy<10){talk("Tô cansado demais...");return;}act(Math.random()<0.5?"ball":"game",5500,"");talk("Ebaa!");S.fun=clamp(S.fun+15,0,100);S.food=clamp(S.food-5,0,100);S.energy=clamp(S.energy-5,0,100);gain(5);};
+$("aBath").onclick=()=>{if(busy())return;act("happy",4500,"","banheiro");P.bubbles=performance.now()+4500;talk("Que cheirinho!");S.clean=clamp(S.clean+50,0,100);gain(5);};
 $("aLight").onclick=()=>{S.lights=!S.lights;if(S.lights){act("happy",2000,"");talk("Bom dia!");}else{act("bed",4000,"");talk("Boa noite!");gain(2);}renderUI();save();};
 $("bSurp").onclick=()=>{if(busy())return;const s=SURP[Math.floor(Math.random()*SURP.length)];act(s[0],6000,s[1]);talk(s[1]);S.fun=clamp(S.fun+5,0,100);renderUI();save();};
 $("bScene").onclick=()=>{$("pickTitle").textContent="Escolha o cenário";const lv=level();
