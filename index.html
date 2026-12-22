@@ -40,6 +40,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .lvl,.wx{background:#fff;color:var(--ink);border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink);border-radius:12px;padding:0 10px 0 6px;font-size:15px;font-weight:600;white-space:nowrap;height:46px;display:inline-flex;align-items:center;gap:6px}
 .lvl .xp{display:block;width:54px;height:6px;background:#2C264E1F;border-radius:2px;overflow:hidden;margin-top:2px}.lvl .xp i{display:block;height:100%;background:#F2B705}
 .lvl small{display:block;font-size:13px;line-height:1}
+.lvl .ag{font-weight:400;margin-top:1px}
 .wx{background:var(--pill);color:var(--ink)}
 .grid button.lock{opacity:.55}
 .grid button .ic{font-size:36px;height:66px;display:flex;align-items:center}
@@ -120,9 +121,9 @@ new MutationObserver(()=>pixify(document.body)).observe(document.body,{childList
 const cv=$("cv"),cx=cv.getContext("2d");
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
-let S={buddy:-1,scene:"quarto",char:0,food:80,energy:80,fun:80,clean:80,xp:0,lights:true,t:Date.now()};
+let S={buddy:-1,scene:"quarto",char:0,food:80,energy:80,fun:80,clean:80,xp:0,grow:0,born:0,lights:true,t:Date.now()};
 try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s)S={...S,...s};}catch(e){}
-if(!(S.char>=0&&S.char<CHARS.length))S.char=0;if(S.buddy!=null&&S.buddy>=CHARS.length)S.buddy=-1;
+if(!(S.char>=0&&S.char<CHARS.length))S.char=0;if(!S.born)S.born=Date.now();if(!(S.grow>=0))S.grow=0;if(S.buddy!=null&&S.buddy>=CHARS.length)S.buddy=-1;
 function age(now){const h=Math.min(48,(now-S.t)/3600000);if(h<=0)return;
   for(const k in DECAY){if(k==="energy"&&!S.lights)S.energy=clamp(S.energy+15*h,0,100);else S[k]=clamp(S[k]-DECAY[k]*h,0,100);}S.t=now;}
 age(Date.now());
@@ -145,7 +146,30 @@ function act(anim,ms,label,room){P.mode="act";P.anim=anim;P.until=performance.no
 function walkTo(x){P.mode="walk";P.anim="walk";P.tx=clamp(x,SC*22,W-SC*22);}
 function toast(t){const e=$("toast");e.textContent=t;e.style.opacity=1;clearTimeout(toast.k);toast.k=setTimeout(()=>e.style.opacity=0,1800);}
 function hourPose(){const h=new Date().getHours();let p=PLAN[0];for(const q of PLAN)if(q[0]<=h)p=q;return p;}
-function gain(x){const before=level();S.xp+=x;const now=level();if(now>before){const sc=SCENES.find(s=>s[2]===now);toast("Subiu para o nível "+now+"!"+(sc?" Cenário novo: "+sc[1]:""));}renderUI();save();}
+function gain(x){const before=level(),was=stage();S.xp+=x;S.grow+=x;const now=level(),is=stage();
+  if(is>was){party();act("cheer",3500,"");talk("Cresci!",3000);toast("Cresceu! Agora é "+STAGES[is][0].toLowerCase()+(STAGES[is][2]?", ganhou "+STAGES[is][2]:""));}
+  else if(now>before){const sc=SCENES.find(s=>s[2]===now);toast("Subiu para o nível "+now+"!"+(sc?" Cenário novo: "+sc[1]:""));}renderUI();save();}
+// GROWTH. Points come from care; each stage is a bit bigger and has its own accessory.
+const STAGES=[["Bebê",0,"uma touquinha",0.6],["Criança",30,"um boné",0.75],["Jovem",90,"óculos escuros",0.88],["Adulto",200,"uma cartola",1]];
+const stage=()=>STAGES.filter(s=>S.grow>=s[1]).length-1;
+const grownK=()=>STAGES[stage()][3];
+function ageText(){const d=Math.floor((Date.now()-S.born)/86400000);return d<1?"nasceu hoje":d===1?"1 dia":d+" dias";}
+// little pixel pictures worn on top of the head; "." is empty, other letters are colors
+const HATS=[
+  {rows:["...w...","..ppp..",".ppppp.","ppppppp"],c:{p:"#F7A8C8",w:"#FFFFFF"}},
+  {rows:["..bbbb...",".bbbbbb..","bbbbbbbdd"],c:{b:"#3D7BE0",d:"#24508F"}},
+  {rows:["kkk.kkk","kwk.kwk","kkkkkkk"],c:{k:"#1E1A33",w:"#9DD7FF"}},
+  {rows:["..kkkkk..","..kkkkk..","..rrrrr..","kkkkkkkkk"],c:{k:"#1E1A33",r:"#E0445A"}}];
+const TOP={};
+function topOf(i,ci=S.char){const k=CHARS[ci][0],key=k+":"+i;if(TOP[key])return TOP[key];bottomOf("idle",ci);const d=PIX[k];if(!d)return null;
+  const x0=i%16*44,y0=Math.floor(i/16)*44;for(let y=0;y<44;y++){let s=0,n=0;for(let yy=y;yy<Math.min(44,y+4);yy++)for(let x=0;x<44;x++)if(d.data[((y0+yy)*d.width+x0+x)*4+3]>100){s+=x;n++;}
+    let row=false;for(let x=0;x<44;x++)if(d.data[((y0+y)*d.width+x0+x)*4+3]>100){row=true;break;}if(row)return TOP[key]=[y,s/n];}return TOP[key]=null;}
+function drawHat(i,x,y,px){const tp=topOf(i);if(!tp)return;const h=HATS[stage()],w=h.rows[0].length,hh=h.rows.length,q=px*1.7,lx=x+tp[1]*px-w*q/2,ly=y+tp[0]*px-hh*q+q*0.9;
+  h.rows.forEach((r,ry)=>{for(let rx=0;rx<w;rx++){const c=h.c[r[rx]];if(c){cx.fillStyle=c;cx.fillRect(Math.round(lx+rx*q),Math.round(ly+ry*q),Math.ceil(q),Math.ceil(q));}}});}
+// the party: confetti for a few seconds
+let confetti=[];
+function party(){const cs=["#F2B705","#EC5F9B","#2BB3C0","#7B6CF0","#F28C38"];confetti=[];for(let k=0;k<90;k++)confetti.push({x:Math.random()*W,y:-Math.random()*H*0.5,vx:(Math.random()-0.5)*0.08,vy:0.12+Math.random()*0.18,c:cs[k%5],r:Math.random()*6,until:performance.now()+4500});}
+function drawConfetti(t,dt){if(!confetti.length)return;confetti=confetti.filter(c=>t<c.until&&c.y<H+20);for(const c of confetti){c.x+=c.vx*dt+Math.sin((t/300)+c.r)*0.6;c.y+=c.vy*dt;cx.fillStyle=c.c;cx.fillRect(c.x,c.y,SC*2,SC*1.4);}}
 
 // SCENES. The person picks a base scene (unlocked by level); while he cooks, bathes, plays or watches, he goes to that room for a while.
 const SCENES=[["quarto","Quarto",1,"ti-bed"],["praia","Praia",2,"ti-beach"],["floresta","Floresta",3,"ti-trees"],["cidade","Cidade",4,"ti-building-skyscraper"],["espaco","Espaço",5,"ti-planet"]];
@@ -283,13 +307,13 @@ function drawBuddy(t){if(S.buddy==null||S.buddy<0)return;const im=sheet(S.buddy)
   cx.drawImage(im,i%16*44,Math.floor(i/16)*44,44,44,x,y,size,size);cx.restore();}
 function drawChar(t){const im=sheet(S.char);if(!im.complete||!im.naturalWidth)return;
   const [a,n]=AN[P.anim]||AN.idle,ms=P.anim==="walk"?140:P.mode==="drag"?120:170,i=a+Math.floor(t/ms)%n;
-  const sx=i%16*44,sy=Math.floor(i/16)*44,size=44*SC,x=P.x-size/2,y=(P.mode==="drag"||P.mode==="fly"?P.y:GROUND)-(bottomOf(P.anim)+1)*SC;
-  cx.fillStyle="#00000022";cx.beginPath();cx.ellipse(P.x,GROUND,SC*14,SC*3,0,0,7);cx.fill();
+  const g=grownK(),px=SC*g,sx=i%16*44,sy=Math.floor(i/16)*44,size=44*px,x=P.x-size/2,y=(P.mode==="drag"||P.mode==="fly"?P.y:GROUND)-(bottomOf(P.anim)+1)*px;
+  cx.fillStyle="#00000022";cx.beginPath();cx.ellipse(P.x,GROUND,SC*14*g,SC*3*g,0,0,7);cx.fill();
   cx.save();if(P.face<0&&(P.anim==="walk"||P.anim==="idle")){cx.translate(P.x*2,0);cx.scale(-1,1);}
-  cx.drawImage(im,sx,sy,44,44,x,y,size,size);cx.restore();
+  cx.drawImage(im,sx,sy,44,44,x,y,size,size);if(!["bed","squash"].includes(P.anim))drawHat(i,x,y,px);cx.restore();
   if(P.bubbles>performance.now()){cx.fillStyle="#FFFFFFCC";for(let k=0;k<7;k++){const bx=P.x+Math.sin(t/300+k*2)*size*0.4,by=y+size*0.3-((t/12+k*40)%(size*0.7));cx.beginPath();cx.arc(bx,by,SC*(2+k%3),0,7);cx.fill();}}
   const now=performance.now(),txt=sayUntil>now?say:"";
-  if(txt){cx.font=`600 ${Math.max(15,SC*5)}px "Pixelify Sans",sans-serif`;const tw=cx.measureText(txt).width+20,bx=clamp(P.x-tw/2,8,W-tw-8),by=y-SC*4-34;
+  if(txt){cx.font=`600 ${Math.max(15,SC*5)}px "Pixelify Sans",sans-serif`;const tw=cx.measureText(txt).width+20,bx=clamp(P.x-tw/2,8,W-tw-8),by=Math.max(8,y-SC*4-34);
     cx.fillStyle="#FFFFFF";cx.beginPath();cx.roundRect(bx,by,tw,34,10);cx.fill();cx.fillStyle="#2C264E";cx.textBaseline="middle";cx.fillText(txt,bx+10,by+17);}}
 
 let last=performance.now(),nextIdea=performance.now()+8000,nextMood=performance.now()+15000,drag=null;
@@ -306,15 +330,15 @@ function step(t){const dt=Math.min(50,t-last);last=t;
     else if(S.lights&&(new Date().getHours()>=23||new Date().getHours()<6)&&Math.random()<0.5)talk("Apaga a luz? Tô com sono...",3000);}
   if(!S.lights){S.energy=clamp(S.energy+dt/20000,0,100);}
   if(t%1000<dt){age(Date.now());renderUI();save();}
-  stepBuddy(t,dt);drawRoom(t);drawBuddy(t);drawChar(t);if(!S.lights){cx.fillStyle="#0A082088";cx.fillRect(0,0,W,H);}if(t-fadeAt<450){cx.fillStyle=`rgba(44,38,78,${1-(t-fadeAt)/450})`;cx.fillRect(0,0,W,H);}
+  stepBuddy(t,dt);drawRoom(t);drawBuddy(t);drawChar(t);drawConfetti(t,dt);if(!S.lights){cx.fillStyle="#0A082088";cx.fillRect(0,0,W,H);}if(t-fadeAt<450){cx.fillStyle=`rgba(44,38,78,${1-(t-fadeAt)/450})`;cx.fillRect(0,0,W,H);}
   requestAnimationFrame(step);}
 
 function lowCount(){return STATS.filter(s=>S[s[0]]<25).length;}
 function renderUI(){$("stats").innerHTML=STATS.map(([k,l,ic])=>{const v=Math.round(S[k]),c=COL[TI[ic]];return`<div class="st${v<25?" low":""}" style="--c:${c}"><i class="ti ${ic}" aria-hidden="true"></i><div class="row"><span>${l}</span><b>${v}%</b></div><div class="track"><div class="fill" style="width:${v}%"></div></div></div>`}).join("");
-  const lv=level(),lo=LV[lv-1],hi=LV[lv]??LV[lv-1]+200,pc=Math.min(100,Math.round((S.xp-lo)/(hi-lo)*100));$("lvl").innerHTML=`<i class="ti ti-star" aria-hidden="true"></i><span><span class="lt">Nível </span>${lv}<span class="xp"><i style="width:${pc}%"></i></span></span>`;const w=WX[weather()];$("wx").innerHTML=`<i class="ti ${w[0]}" aria-hidden="true"></i>${w[1]}`;$("lightTxt").textContent=S.lights?"Apagar a luz":"Acender a luz";}
+  const lv=level(),lo=LV[lv-1],hi=LV[lv]??LV[lv-1]+200,pc=Math.min(100,Math.round((S.xp-lo)/(hi-lo)*100));$("lvl").innerHTML=`<i class="ti ti-star" aria-hidden="true"></i><span><span class="lt">Nível </span>${lv}<small class="ag">${STAGES[stage()][0]} · ${ageText()}</small><span class="xp"><i style="width:${pc}%"></i></span></span>`;$("lvl").setAttribute("aria-label",`Nível ${lv}, ${STAGES[stage()][0]}, ${ageText()}`);const w=WX[weather()];$("wx").innerHTML=`<i class="ti ${w[0]}" aria-hidden="true"></i>${w[1]}`;$("lightTxt").textContent=S.lights?"Apagar a luz":"Acender a luz";}
 renderUI();
 
-function onHim(x,y){const s=44*SC;return Math.abs(x-P.x)<s*0.4&&y>GROUND-s*0.95&&y<GROUND+SC*4&&P.mode!=="fly";}
+function onHim(x,y){const s=44*SC*grownK();return Math.abs(x-P.x)<s*0.4&&y>GROUND-s*0.95&&y<GROUND+SC*4&&P.mode!=="fly";}
 cv.addEventListener("pointerdown",e=>{const x=e.clientX,y=e.clientY;
   if(onHim(x,y)){cv.setPointerCapture(e.pointerId);drag={x0:x,y0:y,moved:false,hist:[[x,y,performance.now()]]};}
   else if(S.lights&&y>FLOOR-SC*10){walkTo(x);}});
