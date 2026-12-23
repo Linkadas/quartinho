@@ -1,4 +1,4 @@
-# Quartinho do Fantasminha 👻
+# Quartinho do meu bichinho 👻
 
 Um bichinho virtual em pixel art que roda direto no navegador.
 
