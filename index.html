@@ -451,7 +451,7 @@ requestAnimationFrame(step);
 <script>
 // Keeps the app up to date: when it opens or comes back to the screen, it asks the site which
 // version is the newest and reloads if this one is older. The progress stays saved on the device.
-const APP_VERSION="11";
+const APP_VERSION="12";
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(()=>{});
 function checkVersion(){if(!navigator.onLine)return;fetch("versao.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(v=>{v=v.trim();
   if(v&&v!==APP_VERSION&&sessionStorage.getItem("reloadedFor")!==v){sessionStorage.setItem("reloadedFor",v);
