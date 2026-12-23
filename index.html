@@ -170,7 +170,27 @@ const TOP={};
 function topOf(i,ci=S.char){const k=CHARS[ci][0],key=k+":"+i;if(TOP[key])return TOP[key];bottomOf("idle",ci);const d=PIX[k];if(!d)return null;
   const x0=i%16*44,y0=Math.floor(i/16)*44;for(let y=0;y<44;y++){let s=0,n=0;for(let yy=y;yy<Math.min(44,y+4);yy++)for(let x=0;x<44;x++)if(d.data[((y0+yy)*d.width+x0+x)*4+3]>100){s+=x;n++;}
     let row=false;for(let x=0;x<44;x++)if(d.data[((y0+y)*d.width+x0+x)*4+3]>100){row=true;break;}if(row)return TOP[key]=[y,s/n];}return TOP[key]=null;}
-function drawHat(i,x,y,px){const tp=topOf(i);if(!tp)return;const h=HATS[stage()],w=h.rows[0].length,hh=h.rows.length,q=px*1.7,lx=x+tp[1]*px-w*q/2,ly=y+tp[0]*px-hh*q+q*0.9;
+// clothes for the weather: they take the place of the age hat while the weather asks for them
+const WX_HATS={
+  rain:{rows:["....YYYYY....","...YyyyyyY...","..YyyyyyyyY..","YYYYYYYYYYYYY"],c:{y:"#FFE066",Y:"#F5A623"}},
+  cold:{rows:["...rrrrr...","..rrrrrrr..",".rrrrrrrrr.",".wwwwwwwww."],c:{r:"#E8414E",w:"#FFFFFF"}},
+  snow:{rows:[".....w.....","....www....","...BBBBB...","..BbBbBbB..",".BBBBBBBBB.",".wwwwwwwww."],c:{B:"#3A9BE8",b:"#8FDCFF",w:"#FFFFFF"}},
+  hot:{rows:["..rrrrr.....",".rrrrrrr....",".rrrrrrrrrrr"],c:{r:"#E8414E"}}};
+function outfit(){const k=weather(),rw=realWx(),c=rw&&rw.c!=null?rw.c:null,h=new Date().getHours();
+  if(k==="chuva")return"rain";if(k==="neve")return"snow";if(c!=null&&c<15)return"cold";
+  if(k==="sol"&&c!=null&&c>=28&&h>=7&&h<18)return"hot";return null;}
+function pix(rows,col,lx,ly,q,line){const w=Math.max(...rows.map(r=>r.length));
+  if(line){cx.fillStyle="#1E1A33";rows.forEach((r,ry)=>{for(let rx=0;rx<w;rx++)if(col[r[rx]])cx.fillRect(Math.round(lx+(rx-1)*q),Math.round(ly+(ry-1)*q),Math.ceil(3*q),Math.ceil(2*q));});}
+  rows.forEach((r,ry)=>{for(let rx=0;rx<w;rx++){const c=col[r[rx]];if(c){cx.fillStyle=c;cx.fillRect(Math.round(lx+rx*q),Math.round(ly+ry*q),Math.ceil(q),Math.ceil(q));}}});}
+function drawScarf(i,x,y,px,ci){const d=PIX[CHARS[ci][0]];const tp=topOf(i,ci);if(!d||!tp)return;const x0=i%16*44,y0=Math.floor(i/16)*44;
+  let bot=tp[0];for(let yy=43;yy>tp[0];yy--){let any=false;for(let xx=0;xx<44;xx++)if(d.data[((y0+yy)*d.width+x0+xx)*4+3]>100){any=true;break;}if(any){bot=yy;break;}}
+  if(bot-tp[0]<=12)return;const band=tp[0]+Math.floor((bot-tp[0])*0.62);let last=-1;
+  for(let yy=band;yy<band+3;yy++)for(let xx=0;xx<44;xx++)if(d.data[((y0+yy)*d.width+x0+xx)*4+3]>100){cx.fillStyle=(xx>>1)%2?"#FFFFFF":"#E8414E";cx.fillRect(x+xx*px,y+yy*px,Math.ceil(px),Math.ceil(px));if(yy===band)last=Math.max(last,xx);}
+  if(last>3){cx.fillStyle="#E8414E";cx.fillRect(x+(last-3)*px,y+(band+3)*px,2*px,4*px);}}
+function drawHat(i,x,y,px,ci=S.char,q0){const tp=topOf(i,ci);if(!tp)return;const o=outfit();
+  if(o){if(o==="cold"||o==="snow")drawScarf(i,x,y,px,ci);const h=WX_HATS[o],w=h.rows[0].length,hh=h.rows.length,q=px;
+    pix(h.rows,h.c,x+tp[1]*px-w*q/2,y+tp[0]*px-hh*q+3*q,q,true);return;}
+  if(ci!==S.char)return;const h=HATS[stage()],w=h.rows[0].length,hh=h.rows.length,q=q0||px*1.7,lx=x+tp[1]*px-w*q/2,ly=y+tp[0]*px-hh*q+q*0.9;
   h.rows.forEach((r,ry)=>{for(let rx=0;rx<w;rx++){const c=h.c[r[rx]];if(c){cx.fillStyle=c;cx.fillRect(Math.round(lx+rx*q),Math.round(ly+ry*q),Math.ceil(q),Math.ceil(q));}}});}
 // the party: confetti for a few seconds
 let confetti=[];
@@ -375,7 +395,7 @@ function drawBuddy(t){if(S.buddy==null||S.buddy<0)return;const im=sheet(S.buddy)
   const k=SC*0.62,[a,n]=AN[B.anim]||AN.idle,i=a+Math.floor(t/(B.anim==="walk"?130:170))%n,size=44*k,gy=GROUND-SC*2,x=B.x-size/2,y=gy-(bottomOf(B.anim,S.buddy)+1)*k;
   cx.fillStyle="#00000022";cx.beginPath();cx.ellipse(B.x,gy,SC*9,SC*2,0,0,7);cx.fill();
   cx.save();if(B.face<0&&(B.anim==="walk"||B.anim==="idle")){cx.translate(B.x*2,0);cx.scale(-1,1);}
-  cx.drawImage(im,i%16*44,Math.floor(i/16)*44,44,44,x,y,size,size);cx.restore();}
+  cx.drawImage(im,i%16*44,Math.floor(i/16)*44,44,44,x,y,size,size);if(!["bed","squash"].includes(B.anim))drawHat(i,x,y,k,S.buddy);cx.restore();}
 function drawChar(t){const im=sheet(S.char);if(!im.complete||!im.naturalWidth)return;
   const [a,n]=AN[P.anim]||AN.idle,ms=P.anim==="walk"?140:P.mode==="drag"?120:170,i=a+Math.floor(t/ms)%n;
   const g=grownK(),px=SC*g,sx=i%16*44,sy=Math.floor(i/16)*44,size=44*px,x=P.x-size/2,y=(P.mode==="drag"||P.mode==="fly"?P.y:GROUND)-(bottomOf(P.anim)+1)*px;
@@ -451,7 +471,7 @@ requestAnimationFrame(step);
 <script>
 // Keeps the app up to date: when it opens or comes back to the screen, it asks the site which
 // version is the newest and reloads if this one is older. The progress stays saved on the device.
-const APP_VERSION="12";
+const APP_VERSION="13";
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(()=>{});
 function checkVersion(){if(!navigator.onLine)return;fetch("versao.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(v=>{v=v.trim();
   if(v&&v!==APP_VERSION&&sessionStorage.getItem("reloadedFor")!==v){sessionStorage.setItem("reloadedFor",v);
